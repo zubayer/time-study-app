@@ -4,6 +4,8 @@ A small browser app for doing a stopwatch time study the way an industrial engin
 
 > Status: working prototype (December 2026). Sample data in the app is made up for demonstration and is labeled as sample.
 
+**Live app:** https://timedates.netlify.app (opens in any browser, nothing to install).
+
 **New here?** Read the [user manual](docs/USER_MANUAL.md): step-by-step use, what every result and chart means, and a worked example checked by hand.
 
 ## Problem
@@ -91,7 +93,7 @@ Turns a time study into a standard time and staffing number in minutes, shows th
 | `netlify.toml` | Netlify settings (static site, no build) |
 
 ## Run it
-Open `index.html` in a browser, or serve the folder:
+Use the live app at https://timedates.netlify.app, or run it locally: open `index.html` in a browser, or serve the folder:
 
 ```
 npx serve .
