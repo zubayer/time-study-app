@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Study Studio</title>
+<meta name="claude:search" content="A time study calculator for industrial engineers. You time each work element with a stopwatch or type readings, set a performance rating and allowances, and the page works out normal time, standard time, units per hour, readings still needed, takt time and operators needed, with a bar chart and a run chart. Also called a stopwatch time study sheet or labor standards calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<meta name="description" content="Time study, standard time, takt and operator calculator for industrial engineers.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Time Study Studio</h1>
+    <p class="sub">Time each work element, rate the pace, add allowances, and get standard time, output per hour, takt time and operators needed.</p>
+  </div>
+  <div class="top-actions">
+    <button id="btnSample" type="button">Load sample data</button>
+    <button id="btnNew" type="button" class="ghost">New study</button>
+  </div>
+</header>
+
+<div id="sampleBanner" class="banner" hidden>Sample data: made-up readings for demonstration, not measured in a real plant.</div>
+
+<main>
+  <section class="card" aria-labelledby="h-setup">
+    <h2 id="h-setup">1. Study setup</h2>
+    <div class="grid">
+      <label>Study name <input id="name" type="text"></label>
+      <label>Operation <input id="operation" type="text"></label>
+      <label>Observer <input id="observer" type="text"></label>
+      <label>Date <input id="date" type="date"></label>
+    </div>
+    <h3>Allowances (personal, fatigue, delay)</h3>
+    <div class="grid">
+      <label>Personal % <input id="allowanceP" type="number" min="0" max="50" step="0.5"></label>
+      <label>Fatigue % <input id="allowanceF" type="number" min="0" max="50" step="0.5"></label>
+      <label>Delay % <input id="allowanceD" type="number" min="0" max="50" step="0.5"></label>
+      <label>Allowance based on
+        <select id="basis">
+          <option value="normal">Normal time: ST = NT × (1 + A)</option>
+          <option value="workday">Workday: ST = NT ÷ (1 − A)</option>
+        </select>
+      </label>
+    </div>
+    <h3>Sample-size check</h3>
+    <div class="grid">
+      <label>Confidence
+        <select id="z">
+          <option value="1.645">90 %</option>
+          <option value="1.96">95 %</option>
+          <option value="2.576">99 %</option>
+        </select>
+      </label>
+      <label>Accuracy ± % <input id="accuracy" type="number" min="1" max="20" step="1"></label>
+      <label>Flag readings beyond ± k standard deviations <input id="k" type="number" min="1" max="4" step="0.5"></label>
+      <label class="check"><input id="excludeFlagged" type="checkbox"> Leave flagged readings out of the average</label>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-elements">
+    <h2 id="h-elements">2. Work elements and readings (seconds)</h2>
+    <p class="hint">Type readings separated by commas, or use the stopwatch below. Frequency is how often the element happens per unit (0.1 = once every 10 units). Rating is the observed pace: 100 = normal pace, 110 = 10 % faster.</p>
+    <div class="table-wrap">
+      <table id="elTable">
+        <thead><tr>
+          <th>#</th><th>Element</th><th>Freq / unit</th><th>Rating %</th><th>Readings (s)</th>
+          <th>n</th><th>Mean</th><th>Std dev</th><th>Normal</th><th>Standard</th><th>Readings needed</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button id="btnAdd" type="button">Add element</button>
+  </section>
+
+  <section class="card no-print" aria-labelledby="h-watch">
+    <h2 id="h-watch">3. Stopwatch (continuous timing)</h2>
+    <p class="hint">Press Start, then press Lap (or the space bar) at the end of each element. Laps go to the elements with frequency 1, in order, and wrap to the next cycle.</p>
+    <div class="watch">
+      <div class="watch-time" id="watchTime" aria-live="off">0.0 s</div>
+      <div class="watch-next">Next element: <strong id="watchNext">none</strong></div>
+      <div class="watch-btns">
+        <button id="btnStart" type="button" class="big">Start</button>
+        <button id="btnLap" type="button" class="big" disabled>Lap</button>
+        <button id="btnStop" type="button" class="ghost" disabled>Stop</button>
+        <button id="btnUndo" type="button" class="ghost" disabled>Undo last lap</button>
+      </div>
+      <div class="watch-log" id="watchLog"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-results">
+    <h2 id="h-results">4. Results per unit</h2>
+    <div class="kpis" id="kpis"></div>
+    <div id="sampleCheck" class="note"></div>
+    <h3>Element times (seconds per unit)</h3>
+    <div id="barChart" class="chart"></div>
+    <h3>Readings run chart</h3>
+    <label class="inline">Element <select id="runSel"></select></label>
+    <div id="runChart" class="chart"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-cap">
+    <h2 id="h-cap">5. Takt time and staffing</h2>
+    <div class="grid">
+      <label>Shift length (min) <input id="shiftMinutes" type="number" min="0" step="5"></label>
+      <label>Breaks and meetings (min) <input id="breakMinutes" type="number" min="0" step="5"></label>
+      <label>Demand per shift (units) <input id="demandPerShift" type="number" min="0" step="1"></label>
+    </div>
+    <div class="kpis" id="capKpis"></div>
+  </section>
+
+  <section class="card no-print">
+    <h2>6. Save and share</h2>
+    <div class="row-btns">
+      <button id="btnCsv" type="button">Download CSV</button>
+      <button id="btnCopy" type="button" class="ghost">Copy CSV</button>
+      <button id="btnJson" type="button" class="ghost">Download study file</button>
+      <label class="file ghost">Open study file <input id="fileIn" type="file" accept="application/json,.json"></label>
+      <button id="btnPrint" type="button" class="ghost">Print summary</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="hint">Your study is saved in this browser only. Nothing is sent anywhere.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Method: standard time from observed mean × performance rating × allowance; sample size n = (z·s ÷ (a·x̄))². Built as a portfolio project; check numbers before using them for real labor standards.</p>
+</footer>
+
+<dialog id="dlg"><p id="dlgText"></p><div class="row-btns"><button id="dlgYes" type="button">Replace</button><button id="dlgNo" type="button" class="ghost">Cancel</button></div></dialog>
+
+<script src="calc.js"></script>
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
